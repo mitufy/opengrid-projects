@@ -149,7 +149,7 @@ function is_grid_pos_described(hgrid, vgrid, max_hgrid, max_vgrid, description, 
     is_corner = is_edge_row && is_edge_column,
     is_top_corner = is_corner && is_top_row,
     is_bottom_corner = is_corner && is_bottom_row,
-    matches_pattern = description == "All" || (description == "Staggered" && is_stagger) || (description == "Corners" && is_corner) || (description == "Top Corners" && is_top_corner) || (description == "Bottom Corners" && is_bottom_corner) || (description == "Edge Rows" && is_edge_row) || (description == "Edge Columns" && is_edge_column)
+    matches_pattern = description == "All" || (description == "Staggered" && is_stagger) || (description == "Corners" && is_corner) || (description == "Top Corners" && is_top_corner) || (description == "Bottom Corners" && is_bottom_corner) || (description == "Edge Rows" && is_edge_row) || (description == "Edge Columns" && is_edge_column) || (description == "Top Row" && is_top_row) || (description == "Bottom Row" && is_bottom_row)
   ) !is_exception && matches_pattern;
 
 // Returns true if the footprint at cp lies fully within limit_region.

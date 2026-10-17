@@ -68,7 +68,7 @@ slot_vertical_offset = 0; //0.1
 //Add openConnect snaps to the front wall, opposite the back slots, so another holder can be stacked in front of this one. Not available for tilted holders.
 front_snap_enable = false;
 //Which slot positions also get a front snap. Positions without room on the front wall (front openings, rounded corners) are skipped.
-front_snap_position = "All"; //["All", "Corners", "Top Corners", "Edge Rows", "Edge Columns", "Staggered"]
+front_snap_position = "All"; //["All", "Top Row", "Bottom Row", "Corners", "Top Corners", "Edge Rows", "Edge Columns", "Staggered"]
 //Show a see-through copy of the holder, stacked on the front snaps. Preview (F5) only.
 front_snap_stack_preview = false;
 //Generate a small test piece with one slot and one snap instead of the holder. Print two to check the fit.
