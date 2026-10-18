@@ -69,6 +69,8 @@ slot_vertical_offset = 0; //0.1
 front_snap_enable = false;
 //Which slot positions also get a front snap. Positions without room on the front wall (front openings, rounded corners) are skipped.
 front_snap_position = "All"; //["All", "Top Row", "Bottom Row", "Corners", "Top Corners", "Edge Rows", "Edge Columns", "Staggered"]
+//Cut the bottom end of each snap at 45° (2mm), so the snap prints without support. The snap is then a little weaker: it holds a little less pull-out force. When off, the bottom end of each snap is a 2.6mm flat overhang: add supports under the snaps in your slicer. Applies only to slide direction "Up".
+front_snap_bottom_chamfer = true;
 //Show a see-through copy of the holder, stacked on the front snaps. Preview (F5) only.
 front_snap_stack_preview = false;
 //Generate a small test piece with one slot and one snap instead of the holder. Print two to check the fit.
@@ -157,6 +159,8 @@ valign = slot_vertical_alignment == "Top" ? TOP : slot_vertical_alignment == "Bo
 front_snap_slide_direction = slot_slide_direction == "Left" ? "Right" : slot_slide_direction == "Right" ? "Left" : slot_slide_direction;
 //The same flip as the slots in openconnect_slot_grid.
 front_snap_flip = slot_slide_direction == "Right" || slot_slide_direction == "Down" ? !slot_entryramp_flip : slot_entryramp_flip;
+//Only with slide direction "Up" does the flat bottom end of a snap face down. With "Down", the end that faces down carries the load, so it is not cut.
+front_snap_bottom_chamfer_size = front_snap_bottom_chamfer && slot_slide_direction == "Up" ? 2 : 0;
 front_snap_active = front_snap_enable && final_holder_tilt_angle == 0;
 function front_snap_slot_column(i) = final_slot_h_grids - 1 - i;
 back_slot_positions = openconnect_grid_positions(
@@ -208,6 +212,10 @@ if (front_snap_enable && !front_snap_test_coupon) {
       echo("WARNING: No front snap is opposite a slot with a lock, so a stacked holder with the same settings can lift off. Set slot_lock_distribution to \"All\", or make front_opening_width smaller.");
     if (len(front_snap_positions) == 1 && holder_width > OG_TILE_SIZE * 2)
       echo("WARNING: This wide holder has only one front snap. A stacked holder can rock when its load is not even.");
+    if (slot_slide_direction == "Down")
+      echo("NOTE: With slide direction \"Down\", the end of each front snap that faces down is a flat overhang. Add supports under the snaps in your slicer.");
+    else if (slot_slide_direction == "Up" && !front_snap_bottom_chamfer)
+      echo("NOTE: front_snap_bottom_chamfer is off, so the bottom end of each front snap is a 2.6mm flat overhang. Add supports under the snaps in your slicer.");
     if (holder_outer_wall_thickness < 3)
       echo("NOTE: The front snaps pull on the front wall. For stacking, set holder_outer_wall_thickness to 3 or more.");
   }
@@ -227,7 +235,7 @@ module holder() {
           if (len(front_snap_positions) > 0)
             right(slot_horizontal_offset) up(slot_vertical_offset)
                 right(h_offset) attach(BACK, BOTTOM, align=valign)
-                    tag("keep") openconnect_head_grid(horizontal_grids=final_slot_h_grids, vertical_grids=final_slot_v_grids, head_slide_direction=front_snap_slide_direction, except_head_pos=front_snap_except_pos, head_flip=front_snap_flip, limit_region=front_snap_limit_region);
+                    tag("keep") openconnect_head_grid(horizontal_grids=final_slot_h_grids, vertical_grids=final_slot_v_grids, head_slide_direction=front_snap_slide_direction, except_head_pos=front_snap_except_pos, head_flip=front_snap_flip, bottom_chamfer=front_snap_bottom_chamfer_size, limit_region=front_snap_limit_region);
           front_opening_depth = holder_outer_wall_thickness + final_compartment_depth / 2 - ang_adj_to_opp(final_depth_taper, final_compartment_height);
           if (front_opening_width > 0 && front_opening_height > 0)
             tag_diff(tag="remove", remove="rm1")
@@ -252,7 +260,7 @@ module front_snap_test_coupon() {
       attach(FRONT, TOP, inside=true)
         tag("remove") openconnect_slot_grid(slot_cfg=_slot_cfg, slot_type="slot", slot_lock_distribution=slot_lock_distribution, slot_lock_side=slot_lock_side, slot_entryramp_flip=slot_entryramp_flip, slot_slide_direction=slot_slide_direction, excess_thickness=EPS);
       attach(BACK, BOTTOM)
-        tag("keep") openconnect_head_grid(head_slide_direction=front_snap_slide_direction, head_flip=front_snap_flip);
+        tag("keep") openconnect_head_grid(head_slide_direction=front_snap_slide_direction, head_flip=front_snap_flip, bottom_chamfer=front_snap_bottom_chamfer_size);
     }
 }
 

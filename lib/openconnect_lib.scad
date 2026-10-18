@@ -519,9 +519,12 @@ function openconnect_head_grid_positions(head_cfg = [], horizontal_grids = 1, ve
 // A grid of openConnect heads, the counterpart of openconnect_slot_grid. Heads stand on the BOTTOM face and point toward TOP.
 // head_slide_direction is the direction the chamfered end of each head points, seen from the TOP side.
 // Set head_flip to the flip state of the mating slots (see grid_slot_flip in openconnect_slot_grid), so the tapered lock recess of each head meets the tapered lock nub of its slot.
-module openconnect_head_grid(head_cfg = [], horizontal_grids = 1, vertical_grids = 1, head_slide_direction = "Up", head_position = "All", except_head_pos = [], head_flip = false, excess_thickness = EPS, footprint_margin = 0.5, limit_region = [], anchor = BOTTOM, spin = 0, orient = UP) {
+// bottom_chamfer cuts the end opposite the chamfered end at 45°, starting at the outer face. The lock recesses and the load-bearing chamfered end stay the same.
+module openconnect_head_grid(head_cfg = [], horizontal_grids = 1, vertical_grids = 1, head_slide_direction = "Up", head_position = "All", except_head_pos = [], head_flip = false, bottom_chamfer = 0, excess_thickness = EPS, footprint_margin = 0.5, limit_region = [], anchor = BOTTOM, spin = 0, orient = UP) {
   _head_cfg = struct_merge(ochead_cfg(), head_cfg);
   ochead_total_height = struct_val(_head_cfg, "total_height");
+  ochead_bottom_y = struct_val(_head_cfg, "large_rect_width") / 2 + struct_val(_head_cfg, "back_pos_offset") - struct_val(_head_cfg, "large_rect_height");
+  _bottom_chamfer = min(max(0, bottom_chamfer), ochead_total_height);
   head_rotate = _openconnect_slot_footprint_rotate(head_slide_direction);
   positions = openconnect_head_grid_positions(
     head_cfg=_head_cfg, horizontal_grids=horizontal_grids, vertical_grids=vertical_grids, head_slide_direction=head_slide_direction,
@@ -535,7 +538,9 @@ module openconnect_head_grid(head_cfg = [], horizontal_grids = 1, vertical_grids
           // yrot keeps the chamfered end pointing to +Y while the head TOP turns to face the mounting surface.
           right(x_offset) back(y_offset) zrot(head_rotate) yrot(180)
                 conditional_flip(axis="X", condition=head_flip)
-                  openconnect_head(head_type="head", head_cfg=_head_cfg, add_nubs="Both", excess_thickness=excess_thickness, anchor=TOP);
+                  // With anchor=TOP the outer face of the head is at z = -ochead_total_height.
+                  conditional_half(v=[0, 1, 1], pos_offset=[0, ochead_bottom_y + _bottom_chamfer, -ochead_total_height], condition=_bottom_chamfer > 0)
+                    openconnect_head(head_type="head", head_cfg=_head_cfg, add_nubs="Both", excess_thickness=excess_thickness, anchor=TOP);
         }
     children();
   }
