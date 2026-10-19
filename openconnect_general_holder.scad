@@ -71,6 +71,8 @@ front_snap_enable = false;
 front_snap_position = "All"; //["All", "Top Row", "Bottom Row", "Corners", "Top Corners", "Edge Rows", "Edge Columns", "Staggered"]
 //Cut the bottom end of each snap at 45° (2mm), so the snap prints without support. The snap is then a little weaker: it holds a little less pull-out force. When off, the bottom end of each snap is a 2.6mm flat overhang: add supports under the snaps in your slicer. Applies only to slide direction "Up".
 front_snap_bottom_chamfer = true;
+//Makes each front snap smaller on all sides by this distance, so a stacked holder goes on more easily. The back slots already have 0.1mm side clearance. Larger values make the stack looser. Print two test coupons to find the value for your printer.
+front_snap_clearance = 0.1; //[0:0.05:0.3]
 //Show a see-through copy of the holder, stacked on the front snaps. Preview (F5) only.
 front_snap_stack_preview = false;
 //Generate a small test piece with one slot and one snap instead of the holder. Print two to check the fit.
@@ -235,7 +237,7 @@ module holder() {
           if (len(front_snap_positions) > 0)
             right(slot_horizontal_offset) up(slot_vertical_offset)
                 right(h_offset) attach(BACK, BOTTOM, align=valign)
-                    tag("keep") openconnect_head_grid(horizontal_grids=final_slot_h_grids, vertical_grids=final_slot_v_grids, head_slide_direction=front_snap_slide_direction, except_head_pos=front_snap_except_pos, head_flip=front_snap_flip, bottom_chamfer=front_snap_bottom_chamfer_size, limit_region=front_snap_limit_region);
+                    tag("keep") openconnect_head_grid(horizontal_grids=final_slot_h_grids, vertical_grids=final_slot_v_grids, head_slide_direction=front_snap_slide_direction, except_head_pos=front_snap_except_pos, head_flip=front_snap_flip, bottom_chamfer=front_snap_bottom_chamfer_size, size_offset=-front_snap_clearance, limit_region=front_snap_limit_region);
           front_opening_depth = holder_outer_wall_thickness + final_compartment_depth / 2 - ang_adj_to_opp(final_depth_taper, final_compartment_height);
           if (front_opening_width > 0 && front_opening_height > 0)
             tag_diff(tag="remove", remove="rm1")
@@ -260,7 +262,7 @@ module front_snap_test_coupon() {
       attach(FRONT, TOP, inside=true)
         tag("remove") openconnect_slot_grid(slot_cfg=_slot_cfg, slot_type="slot", slot_lock_distribution=slot_lock_distribution, slot_lock_side=slot_lock_side, slot_entryramp_flip=slot_entryramp_flip, slot_slide_direction=slot_slide_direction, excess_thickness=EPS);
       attach(BACK, BOTTOM)
-        tag("keep") openconnect_head_grid(head_slide_direction=front_snap_slide_direction, head_flip=front_snap_flip, bottom_chamfer=front_snap_bottom_chamfer_size);
+        tag("keep") openconnect_head_grid(head_slide_direction=front_snap_slide_direction, head_flip=front_snap_flip, bottom_chamfer=front_snap_bottom_chamfer_size, size_offset=-front_snap_clearance);
     }
 }
 
