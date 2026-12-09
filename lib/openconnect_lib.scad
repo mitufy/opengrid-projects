@@ -491,6 +491,63 @@ module openconnect_slot_grid(slot_cfg = [], slot_type = "slot", horizontal_grids
 }
 //END openConnect slot modules
 
+//BEGIN openConnect head modules
+// Returns the [i, j] grid positions that match position and whose footprint lies fully within limit_region.
+function openconnect_grid_positions(horizontal_grids = 1, vertical_grids = 1, footprint = [], position = "All", except_pos = [], limit_region = []) =
+  [
+    for (i = [0:horizontal_grids - 1], j = [0:vertical_grids - 1])
+      let (
+        x_offset = -(horizontal_grids - i * 2 - 1) * OG_TILE_SIZE / 2,
+        y_offset = (vertical_grids - j * 2 - 1) * OG_TILE_SIZE / 2
+      ) if (
+        (!is_region(limit_region) || is_pos_shape_in_region(cp=[x_offset, y_offset], footprint=footprint, limit_region=limit_region))
+        && is_grid_pos_described(i, j, horizontal_grids, vertical_grids, position, except_pos)
+      ) [i, j],
+  ];
+// The area where a head touches its mounting surface. The wider outer part of the head does not touch it.
+function openconnect_head_footprint(head_cfg = [], margin = 0) =
+  offset(struct_val(struct_merge(ochead_cfg(), head_cfg), "top_profile"), delta=margin, closed=true);
+function openconnect_head_grid_positions(head_cfg = [], horizontal_grids = 1, vertical_grids = 1, head_slide_direction = "Up", head_position = "All", except_head_pos = [], footprint_margin = 0.5, limit_region = []) =
+  openconnect_grid_positions(
+    horizontal_grids=horizontal_grids,
+    vertical_grids=vertical_grids,
+    footprint=zrot(_openconnect_slot_footprint_rotate(head_slide_direction), openconnect_head_footprint(head_cfg, footprint_margin)),
+    position=head_position,
+    except_pos=except_head_pos,
+    limit_region=limit_region
+  );
+// A grid of openConnect heads, the counterpart of openconnect_slot_grid. Heads stand on the BOTTOM face and point toward TOP.
+// head_slide_direction is the direction the chamfered end of each head points, seen from the TOP side.
+// Set head_flip to the flip state of the mating slots (see grid_slot_flip in openconnect_slot_grid), so the tapered lock recess of each head meets the tapered lock nub of its slot.
+// bottom_chamfer cuts the end opposite the chamfered end at 45°, starting at the outer face. The lock recesses and the load-bearing chamfered end stay the same.
+// size_offset grows (positive) or shrinks (negative) each head on all sides, as in openconnect_head. The lock recesses move with the sides.
+module openconnect_head_grid(head_cfg = [], horizontal_grids = 1, vertical_grids = 1, head_slide_direction = "Up", head_position = "All", except_head_pos = [], head_flip = false, bottom_chamfer = 0, size_offset = 0, excess_thickness = EPS, footprint_margin = 0.5, limit_region = [], anchor = BOTTOM, spin = 0, orient = UP) {
+  _head_cfg = struct_merge(ochead_cfg(), head_cfg);
+  ochead_total_height = struct_val(_head_cfg, "total_height");
+  ochead_bottom_y = struct_val(_head_cfg, "large_rect_width") / 2 + struct_val(_head_cfg, "back_pos_offset") - struct_val(_head_cfg, "large_rect_height") - size_offset;
+  _bottom_chamfer = min(max(0, bottom_chamfer), ochead_total_height);
+  head_rotate = _openconnect_slot_footprint_rotate(head_slide_direction);
+  positions = openconnect_head_grid_positions(
+    head_cfg=_head_cfg, horizontal_grids=horizontal_grids, vertical_grids=vertical_grids, head_slide_direction=head_slide_direction,
+    head_position=head_position, except_head_pos=except_head_pos, footprint_margin=footprint_margin, limit_region=limit_region
+  );
+  attachable(anchor, spin, orient, size=[horizontal_grids * OG_TILE_SIZE, vertical_grids * OG_TILE_SIZE, ochead_total_height]) {
+    down(ochead_total_height / 2) tag_scope()
+        for (pos = positions) {
+          x_offset = -(horizontal_grids - pos[0] * 2 - 1) * OG_TILE_SIZE / 2;
+          y_offset = (vertical_grids - pos[1] * 2 - 1) * OG_TILE_SIZE / 2;
+          // yrot keeps the chamfered end pointing to +Y while the head TOP turns to face the mounting surface.
+          right(x_offset) back(y_offset) zrot(head_rotate) yrot(180)
+                conditional_flip(axis="X", condition=head_flip)
+                  // With anchor=TOP the outer face of the head is at z = -ochead_total_height.
+                  conditional_half(v=[0, 1, 1], pos_offset=[0, ochead_bottom_y + _bottom_chamfer, -ochead_total_height], condition=_bottom_chamfer > 0)
+                    openconnect_head(head_type="head", head_cfg=_head_cfg, add_nubs="Both", excess_thickness=excess_thickness, size_offset=size_offset, anchor=TOP);
+        }
+    children();
+  }
+}
+//END openConnect head modules
+
 //BEGIN openConnect connectors
 module openconnect_screw(threads_height = OG_STANDARD_THICKNESS, text_cfg = [], head_cfg = [], connectorslot_cfg = [], threads_cfg = [], folded = false) {
   _head_cfg = struct_merge(ochead_cfg(), head_cfg);

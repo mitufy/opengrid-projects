@@ -43,7 +43,7 @@ Customizable: type (standard/slim), size, thickness, truss length, edge styles, 
 
 A general-purpose openConnect holder generator for rectangular, circular, or elliptic compartments.
 
-Customizable: compartment shape and count, holder size, tilt angle, front opening, taper, and slot settings.
+Customizable: compartment shape and count, holder size, tilt angle, front opening, taper, slot settings, and front snaps for stacking holders.
 
 ### openconnect_vasemode_container.scad [(online)](https://makerworld.com/en/models/2257502-openconnect-vase-mode-container-generator)
 
