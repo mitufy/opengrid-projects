@@ -161,39 +161,46 @@ valign = slot_vertical_alignment == "Top" ? TOP : slot_vertical_alignment == "Bo
 front_snap_slide_direction = slot_slide_direction == "Left" ? "Right" : slot_slide_direction == "Right" ? "Left" : slot_slide_direction;
 //The same flip as the slots in openconnect_slot_grid.
 front_snap_flip = slot_slide_direction == "Right" || slot_slide_direction == "Down" ? !slot_entryramp_flip : slot_entryramp_flip;
-//Only with slide direction "Up" does the flat bottom end of a snap face down. With "Down", the end that faces down carries the load, so it is not cut.
+//Only with slide direction "Up" does the flat bottom end of a snap face down. With "Down", "Left", and "Right", a load-bearing beveled edge faces down, so it is not cut.
 front_snap_bottom_chamfer_size = front_snap_bottom_chamfer && slot_slide_direction == "Up" ? 2 : 0;
-front_snap_active = front_snap_enable && final_holder_tilt_angle == 0;
+front_snap_active = front_snap_enable && !front_snap_test_coupon && final_holder_tilt_angle == 0;
 function front_snap_slot_column(i) = final_slot_h_grids - 1 - i;
-back_slot_positions = openconnect_grid_positions(
-  horizontal_grids=final_slot_h_grids,
-  vertical_grids=final_slot_v_grids,
-  footprint=zrot(_openconnect_slot_footprint_rotate(slot_slide_direction), struct_val(_slot_cfg, "footprint")),
-  position=slot_position,
-  limit_region=[slot_flat_region]
-);
+back_slot_positions =
+  !front_snap_active ? []
+  : openconnect_grid_positions(
+    horizontal_grids=final_slot_h_grids,
+    vertical_grids=final_slot_v_grids,
+    footprint=zrot(_openconnect_slot_footprint_rotate(slot_slide_direction), struct_val(_slot_cfg, "footprint")),
+    position=slot_position,
+    limit_region=[slot_flat_region]
+  );
 //Center of the slot grid on the wall faces, as [x, z] in the prismoid frame.
 slot_grid_center = [
   slot_horizontal_offset + h_offset,
   slot_vertical_offset + (valign == TOP ? final_holder_height - final_slot_v_grids * OG_TILE_SIZE / 2 : valign == BOTTOM ? final_slot_v_grids * OG_TILE_SIZE / 2 : final_holder_height / 2),
 ];
 //Flat part of the front wall, without the rounded corners and the front openings.
-front_wall_flat_region = [rect([holder_width - final_holder_rounding * 2, final_holder_height], anchor=FRONT)];
-front_opening_region = [
-  for (i = [0:compartment_column_count - 1])
-    move(
-      [(i - (compartment_column_count - 1) / 2) * (compartment_width + holder_vertical_divider_thickness), final_holder_height - final_front_opening_height],
-      rect([front_opening_width + front_opening_outer_fillet * 2, final_front_opening_height + 1], anchor=FRONT)
-    ),
-];
-front_wall_region = front_opening_width > 0 && front_opening_height > 0 ? difference(front_wall_flat_region, front_opening_region) : front_wall_flat_region;
-front_snap_limit_region = xflip(p=move(-slot_grid_center, p=front_wall_region));
-front_snap_except_pos = [
-  for (i = [0:final_slot_h_grids - 1], j = [0:final_slot_v_grids - 1])
-    if (!in_list([front_snap_slot_column(i), j], back_slot_positions) || !is_grid_pos_described(front_snap_slot_column(i), j, final_slot_h_grids, final_slot_v_grids, front_snap_position)) [i, j],
-];
+front_wall_flat_width = holder_width - final_holder_rounding * 2;
+front_wall_flat_region = front_snap_active && front_wall_flat_width > 0 ? [rect([front_wall_flat_width, final_holder_height], anchor=FRONT)] : [];
+front_opening_region =
+  !front_snap_active || front_opening_width <= 0 || front_opening_height <= 0 ? []
+  : [
+    for (i = [0:compartment_column_count - 1])
+      move(
+        [(i - (compartment_column_count - 1) / 2) * (compartment_width + holder_vertical_divider_thickness), final_holder_height - final_front_opening_height],
+        rect([front_opening_width + front_opening_outer_fillet * 2, final_front_opening_height + 1], anchor=FRONT)
+      ),
+  ];
+front_wall_region = len(front_wall_flat_region) == 0 ? [] : len(front_opening_region) > 0 ? difference(front_wall_flat_region, front_opening_region) : front_wall_flat_region;
+front_snap_limit_region = len(front_wall_region) > 0 ? xflip(p=move(-slot_grid_center, p=front_wall_region)) : [];
+front_snap_except_pos =
+  !front_snap_active ? []
+  : [
+    for (i = [0:final_slot_h_grids - 1], j = [0:final_slot_v_grids - 1])
+      if (!in_list([front_snap_slot_column(i), j], back_slot_positions) || !is_grid_pos_described(front_snap_slot_column(i), j, final_slot_h_grids, final_slot_v_grids, front_snap_position)) [i, j],
+  ];
 front_snap_positions =
-  !front_snap_active || len(front_wall_region) == 0 ? []
+  len(front_snap_limit_region) == 0 ? []
   : openconnect_head_grid_positions(
     horizontal_grids=final_slot_h_grids,
     vertical_grids=final_slot_v_grids,
@@ -214,9 +221,9 @@ if (front_snap_enable && !front_snap_test_coupon) {
       echo("WARNING: No front snap is opposite a slot with a lock, so a stacked holder with the same settings can lift off. Set slot_lock_distribution to \"All\", or make front_opening_width smaller.");
     if (len(front_snap_positions) == 1 && holder_width > OG_TILE_SIZE * 2)
       echo("WARNING: This wide holder has only one front snap. A stacked holder can rock when its load is not even.");
-    if (slot_slide_direction == "Down")
-      echo("NOTE: With slide direction \"Down\", the end of each front snap that faces down is a flat overhang. Add supports under the snaps in your slicer.");
-    else if (slot_slide_direction == "Up" && !front_snap_bottom_chamfer)
+    if (slot_slide_direction != "Up")
+      echo(str("NOTE: With slide direction \"", slot_slide_direction, "\", the outer lip of each front snap starts in mid-air below its neck. Add supports under the snaps in your slicer."));
+    else if (!front_snap_bottom_chamfer)
       echo("NOTE: front_snap_bottom_chamfer is off, so the bottom end of each front snap is a 2.6mm flat overhang. Add supports under the snaps in your slicer.");
     if (holder_outer_wall_thickness < 3)
       echo("NOTE: The front snaps pull on the front wall. For stacking, set holder_outer_wall_thickness to 3 or more.");
